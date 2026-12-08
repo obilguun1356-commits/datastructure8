@@ -1,7 +1,126 @@
-
 #include "DS.h"
 #include <stdio.h>
 #include <stdlib.h>
+
+static int get_len(Elm *p)
+{
+    if (p == NULL)
+        return 0;
+    return p->len;
+}
+
+static int get_h(Elm *p)
+{
+    if (p == NULL)
+        return 0;
+    return p->height;
+}
+
+static void upd(Elm *p)
+{
+    if (p == NULL)
+        return;
+
+    p->len = 1 + get_len(p->L) + get_len(p->R);
+
+    if (get_h(p->L) > get_h(p->R))
+        p->height = 1 + get_h(p->L);
+    else
+        p->height = 1 + get_h(p->R);
+}
+
+static Elm *new_elm(int x)
+{
+    Elm *p = malloc(sizeof(Elm));
+    if (p == NULL)
+        exit(1);
+
+    p->x = x;
+    p->height = 1;
+    p->len = 1;
+    p->L = NULL;
+    p->R = NULL;
+    return p;
+}
+
+static Elm *find_min(Elm *p)
+{
+    if (p == NULL)
+        return NULL;
+    while (p->L != NULL)
+        p = p->L;
+    return p;
+}
+
+static Elm *ins(Elm *p, int x)
+{
+    if (p == NULL)
+        return new_elm(x);
+
+    if (x < p->x)
+        p->L = ins(p->L, x);
+    else if (x > p->x)
+        p->R = ins(p->R, x);
+
+    upd(p);
+    return p;
+}
+
+static Elm *del_min(Elm *p)
+{
+    if (p == NULL)
+        return NULL;
+
+    if (p->L == NULL) {
+        Elm *r = p->R;
+        free(p);
+        return r;
+    }
+
+    p->L = del_min(p->L);
+    upd(p);
+    return p;
+}
+
+static Elm *del(Elm *p, int x)
+{
+    if (p == NULL)
+        return NULL;
+
+    if (x < p->x) {
+        p->L = del(p->L, x);
+    } else if (x > p->x) {
+        p->R = del(p->R, x);
+    } else {
+        if (p->L == NULL) {
+            Elm *r = p->R;
+            free(p);
+            return r;
+        }
+        if (p->R == NULL) {
+            Elm *l = p->L;
+            free(p);
+            return l;
+        }
+
+        Elm *m = find_min(p->R);
+        p->x = m->x;
+        p->R = del_min(p->R);
+    }
+
+    upd(p);
+    return p;
+}
+
+static void inorder_rec(Elm *p)
+{
+    if (p == NULL)
+        return;
+
+    inorder_rec(p->L);
+    printf("%d %d %d\n", p->x, p->len, p->height);
+    inorder_rec(p->R);
+}
 
 /*
   `ptree`-ийн зааж байгаа модонд `x` утгыг оруулна.
@@ -11,7 +130,7 @@
  */
 void bs_put(BST *ptree, int x)
 {
-    ptree->root = insertNode(ptree->root, x);
+    ptree->root = ins(ptree->root, x);
 }
 
 /*
@@ -42,7 +161,7 @@ Elm *bs_get(const BST *ptree, int x)
  */
 void bs_del(BST *ptree, int x)
 {
-    ptree->root = deleteNode(ptree->root, x);
+    ptree->root = del(ptree->root, x);
 }
 
 /*
@@ -51,10 +170,10 @@ void bs_del(BST *ptree, int x)
  */
 int bs_delMin(BST *ptree)
 {
-    Elm *p = minNode(ptree->root);
+    Elm *p = find_min(ptree->root);
     int x = p->x;
 
-    ptree->root = deleteMinNode(ptree->root);
+    ptree->root = del_min(ptree->root);
 
     return x;
 }
@@ -64,7 +183,7 @@ int bs_delMin(BST *ptree)
  */
 void bs_inorder(const BST *ptree)
 {
-    printInorder(ptree->root);
+    inorder_rec(ptree->root);
 }
 
 /*
@@ -82,7 +201,7 @@ int bs_rank(const BST *ptree, int x)
         if (x < p->x) {
             p = p->L;
         } else {
-            count += getLen(p->L) + 1;
+            count += get_len(p->L) + 1;
             p = p->R;
         }
     }
@@ -112,7 +231,7 @@ int bs_size(const BST *ptree, int x)
 Elm *bs_floor(const BST *ptree, int x)
 {
     Elm *p = ptree->root;
-    Elm *result = NULL;
+    Elm *res = NULL;
 
     while (p != NULL) {
         if (p->x == x)
@@ -121,12 +240,12 @@ Elm *bs_floor(const BST *ptree, int x)
         if (p->x > x) {
             p = p->L;
         } else {
-            result = p;
+            res = p;
             p = p->R;
         }
     }
 
-    return result;
+    return res;
 }
 
 /*
@@ -136,7 +255,7 @@ Elm *bs_floor(const BST *ptree, int x)
 Elm *bs_ceiling(const BST *ptree, int x)
 {
     Elm *p = ptree->root;
-    Elm *result = NULL;
+    Elm *res = NULL;
 
     while (p != NULL) {
         if (p->x == x)
@@ -145,12 +264,12 @@ Elm *bs_ceiling(const BST *ptree, int x)
         if (p->x < x) {
             p = p->R;
         } else {
-            result = p;
+            res = p;
             p = p->L;
         }
     }
 
-    return result;
+    return res;
 }
 
 /*
